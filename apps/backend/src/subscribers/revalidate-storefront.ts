@@ -1,36 +1,20 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { triggerStorefrontRevalidation } from "../lib/revalidate-storefront"
 
 export default async function masterRevalidateHandler({
   event,
   container,
 }: SubscriberArgs<any>) {
-  const logger = container.resolve("logger")
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
 
-  const storefrontUrl =
-    process.env.STOREFRONT_URL || "https://medusa-storefront-drab-psi.vercel.app"
-  const secret =
-    process.env.REVALIDATE_SECRET || "purehoney_revalidate_secret_2026"
-
-  try {
-    const res = await fetch(`${storefrontUrl}/api/revalidate?secret=${secret}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        event: event.name,
-        data: event.data,
-      }),
-    })
-
-    if (res.ok) {
-      logger.info(`[Auto-Sync] Storefront revalidation triggered for: ${event.name}`)
-    } else {
-      logger.warn(`[Auto-Sync] Storefront revalidation warning (status: ${res.status}) for ${event.name}`)
-    }
-  } catch (err: any) {
-    logger.error(`[Auto-Sync] Storefront revalidation network warning: ${err?.message || err}`)
-  }
+  await triggerStorefrontRevalidation(
+    {
+      event: event.name,
+      data: event.data,
+    },
+    logger
+  )
 }
 
 export const config: SubscriberConfig = {
