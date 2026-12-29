@@ -1,0 +1,1 @@
+import{M as m}from"./chunk-J4RQ7PW4-BRWdnMxV.js";import{az as d,fT as u,fW as p,j as t,am as c}from"./index-D1g9UA9U.js";var x=()=>{const{id:a}=d(),{reservation:e,isPending:s,isError:r,error:o}=u(a??""),{mutateAsync:n,isPending:i}=p(a??"");if(r)throw o;return t.jsx(c,{children:t.jsx(m,{isPending:s,isMutating:i,hook:n,metadata:e?.metadata})})};export{x as Component};

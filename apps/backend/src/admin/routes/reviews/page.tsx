@@ -10,13 +10,14 @@ import {
   Text,
   toast,
 } from "@medusajs/ui"
-import { BadgeCheck, Check, Star, Trash, XMark } from "@medusajs/icons"
+import { BadgeCheck, Star } from "@medusajs/icons"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import { AddReviewModal } from "../../components/add-review-modal"
 import {
   type AdminReviewsResponse,
   type ReviewStatus,
+  ReviewActionsMenu,
   ReviewStatusBadge,
   StarRatingDisplay,
   adminFetch,
@@ -90,38 +91,46 @@ const ReviewsPage = () => {
     rejected: 0,
   }
   const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  const isBusy = statusMutation.isPending || deleteMutation.isPending
 
   return (
-    <Container className="divide-y p-0">
-      <div className="flex flex-col gap-4 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Heading level="h1">Customer Reviews</Heading>
-          <Text size="small" className="text-ui-fg-subtle">
-            Moderate customer ratings, feedback, and photos across all products.
-          </Text>
+    <Container className="divide-y overflow-hidden p-0">
+      {/* Header & Filter Toolbar */}
+      <div className="space-y-4 px-4 py-4 sm:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <Heading level="h1">Customer Reviews</Heading>
+            <Text size="small" className="text-ui-fg-subtle">
+              Moderate customer ratings, feedback, and photos across all products.
+            </Text>
+          </div>
+          <div className="shrink-0">
+            <AddReviewModal />
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <AddReviewModal />
-          {(["all", "pending", "approved", "rejected"] as StatusFilter[]).map(
-            (tab) => (
-              <Button
-                key={tab}
-                size="small"
-                variant={statusFilter === tab ? "primary" : "secondary"}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab)
-                  setPage(0)
-                }}
-              >
-                <span className="capitalize">{tab}</span>
-                <span className="ml-1 opacity-75">({counts[tab]})</span>
-              </Button>
-            )
-          )}
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["all", "pending", "approved", "rejected"] as StatusFilter[]).map(
+              (tab) => (
+                <Button
+                  key={tab}
+                  size="small"
+                  variant={statusFilter === tab ? "primary" : "secondary"}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(tab)
+                    setPage(0)
+                  }}
+                >
+                  <span className="capitalize">{tab}</span>
+                  <span className="ml-1 opacity-75">({counts[tab]})</span>
+                </Button>
+              )
+            )}
+          </div>
 
-          <div className="w-36">
+          <div className="w-full shrink-0 sm:w-40">
             <Select
               size="small"
               value={ratingFilter}
@@ -155,36 +164,39 @@ const ReviewsPage = () => {
           No reviews match the selected filters.
         </div>
       ) : (
-        <Table>
-          <Table.Header>
-            <Table.Row>
-              <Table.HeaderCell>Product</Table.HeaderCell>
-              <Table.HeaderCell>Customer</Table.HeaderCell>
-              <Table.HeaderCell>Rating & Review</Table.HeaderCell>
-              <Table.HeaderCell>Status</Table.HeaderCell>
-              <Table.HeaderCell>Date</Table.HeaderCell>
-              <Table.HeaderCell className="text-right">Actions</Table.HeaderCell>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {reviews.map((review) => {
-              const isBusy =
-                statusMutation.isPending || deleteMutation.isPending
-              return (
+        <div className="w-full overflow-x-auto">
+          <Table className="w-full min-w-[900px] table-fixed">
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell className="w-[170px]">Product</Table.HeaderCell>
+                <Table.HeaderCell className="w-[200px]">Customer</Table.HeaderCell>
+                <Table.HeaderCell className="w-auto">
+                  Rating & Review
+                </Table.HeaderCell>
+                <Table.HeaderCell className="w-[100px]">Status</Table.HeaderCell>
+                <Table.HeaderCell className="w-[115px]">Date</Table.HeaderCell>
+                <Table.HeaderCell className="w-[72px] text-right">
+                  Actions
+                </Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {reviews.map((review) => (
                 <Table.Row key={review.id}>
-                  <Table.Cell className="max-w-[200px]">
+                  <Table.Cell className="py-3 align-top">
                     <Link
                       to={`/products/${review.product_id}`}
-                      className="font-medium text-ui-fg-interactive hover:underline"
+                      className="line-clamp-2 font-medium text-ui-fg-interactive hover:underline break-words"
+                      title={review.product?.title || review.product_id}
                     >
                       {review.product?.title || review.product_id}
                     </Link>
                   </Table.Cell>
 
-                  <Table.Cell className="max-w-[180px]">
-                    <div className="space-y-0.5">
+                  <Table.Cell className="min-w-0 py-3 align-top">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Text size="small" weight="plus">
+                        <Text size="small" weight="plus" className="break-words">
                           {review.customer_name}
                         </Text>
                         {review.is_verified_purchase && (
@@ -195,24 +207,28 @@ const ReviewsPage = () => {
                         )}
                       </div>
                       {review.customer_email && (
-                        <Text size="xsmall" className="text-ui-fg-muted">
+                        <Text
+                          size="xsmall"
+                          className="block truncate text-ui-fg-muted"
+                          title={review.customer_email}
+                        >
                           {review.customer_email}
                         </Text>
                       )}
                     </div>
                   </Table.Cell>
 
-                  <Table.Cell className="max-w-[360px] py-3">
-                    <div className="space-y-1">
+                  <Table.Cell className="min-w-0 py-3 align-top">
+                    <div className="min-w-0 space-y-1">
                       <StarRatingDisplay rating={review.rating} />
                       {review.title && (
-                        <Text size="small" weight="plus">
+                        <Text size="small" weight="plus" className="break-words">
                           {review.title}
                         </Text>
                       )}
                       <Text
                         size="small"
-                        className="line-clamp-3 text-ui-fg-subtle whitespace-pre-line"
+                        className="line-clamp-3 text-ui-fg-subtle whitespace-pre-line break-words"
                       >
                         {review.comment}
                       </Text>
@@ -239,77 +255,51 @@ const ReviewsPage = () => {
                     </div>
                   </Table.Cell>
 
-                  <Table.Cell>
+                  <Table.Cell className="py-3 align-top whitespace-nowrap">
                     <ReviewStatusBadge status={review.status} />
                   </Table.Cell>
 
-                  <Table.Cell>
+                  <Table.Cell className="py-3 align-top whitespace-nowrap">
                     <Text size="small" className="text-ui-fg-subtle">
                       {formatReviewDate(review.created_at)}
                     </Text>
                   </Table.Cell>
 
-                  <Table.Cell className="text-right">
-                    <div className="inline-flex items-center justify-end gap-1">
-                      {review.status !== "approved" && (
-                        <Button
-                          size="small"
-                          variant="secondary"
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            statusMutation.mutate({
-                              id: review.id,
-                              status: "approved",
-                            })
-                          }
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                          Approve
-                        </Button>
-                      )}
-                      {review.status !== "rejected" && (
-                        <Button
-                          size="small"
-                          variant="secondary"
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            statusMutation.mutate({
-                              id: review.id,
-                              status: "rejected",
-                            })
-                          }
-                        >
-                          <XMark className="h-3.5 w-3.5" />
-                          Reject
-                        </Button>
-                      )}
-                      <Button
-                        size="small"
-                        variant="transparent"
-                        type="button"
+                  <Table.Cell className="py-3 align-top text-right whitespace-nowrap">
+                    <div className="inline-flex justify-end">
+                      <ReviewActionsMenu
+                        status={review.status}
                         disabled={isBusy}
-                        aria-label="Delete review"
-                        onClick={() => deleteMutation.mutate(review.id)}
-                      >
-                        <Trash className="h-3.5 w-3.5 text-ui-fg-error" />
-                      </Button>
+                        onApprove={() =>
+                          statusMutation.mutate({
+                            id: review.id,
+                            status: "approved",
+                          })
+                        }
+                        onReject={() =>
+                          statusMutation.mutate({
+                            id: review.id,
+                            status: "rejected",
+                          })
+                        }
+                        onDelete={() => deleteMutation.mutate(review.id)}
+                      />
                     </div>
                   </Table.Cell>
                 </Table.Row>
-              )
-            })}
-          </Table.Body>
-        </Table>
+              ))}
+            </Table.Body>
+          </Table>
+        </div>
       )}
 
-      <div className="flex items-center justify-between px-6 py-3">
+      {/* Pagination Footer */}
+      <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <Text size="small" className="text-ui-fg-subtle">
           Showing {totalCount === 0 ? 0 : offset + 1}–
           {Math.min(offset + PAGE_SIZE, totalCount)} of {totalCount}
         </Text>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 sm:justify-end">
           <Button
             size="small"
             variant="secondary"
@@ -319,7 +309,7 @@ const ReviewsPage = () => {
           >
             Previous
           </Button>
-          <Text size="small" className="text-ui-fg-subtle">
+          <Text size="small" className="text-ui-fg-subtle whitespace-nowrap">
             Page {page + 1} of {pageCount}
           </Text>
           <Button

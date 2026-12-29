@@ -1,1 +1,0 @@
-import{j as r}from"./index-BswrSgdV.js";var a=()=>r.jsx("div",{style:{background:"repeating-linear-gradient(-45deg, rgb(212, 212, 216, 0.15), rgb(212, 212, 216,.15) 10px, transparent 10px, transparent 20px)"},className:"mt-4 block h-[56px] w-full rounded-lg border border-dashed bg-ui-bg-field"});export{a as I};

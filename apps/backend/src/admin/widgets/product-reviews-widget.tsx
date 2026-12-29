@@ -2,12 +2,13 @@ import { useState } from "react"
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import type { AdminProduct, DetailWidgetProps } from "@medusajs/framework/types"
 import { Badge, Button, Container, Heading, Text, toast } from "@medusajs/ui"
-import { BadgeCheck, Check, Trash, XMark } from "@medusajs/icons"
+import { BadgeCheck } from "@medusajs/icons"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AddReviewModal } from "../components/add-review-modal"
 import {
   type AdminReviewsResponse,
   type ReviewStatus,
+  ReviewActionsMenu,
   ReviewStatusBadge,
   StarRatingDisplay,
   adminFetch,
@@ -79,21 +80,25 @@ const ProductReviewsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
   const reviews = response?.reviews ?? []
 
   return (
-    <Container className="divide-y p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-        <div>
-          <Heading level="h2">Product Reviews</Heading>
-          <Text size="small" className="text-ui-fg-subtle">
-            Approve, reject, or delete customer reviews for this product.
-          </Text>
+    <Container className="divide-y overflow-hidden p-0">
+      <div className="space-y-3 px-4 py-4 sm:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <Heading level="h2">Product Reviews</Heading>
+            <Text size="small" className="text-ui-fg-subtle">
+              Approve, reject, or delete customer reviews for this product.
+            </Text>
+          </div>
+          <div className="shrink-0">
+            <AddReviewModal
+              defaultProductId={data.id}
+              defaultProductTitle={data.title}
+              buttonVariant="secondary"
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <AddReviewModal
-            defaultProductId={data.id}
-            defaultProductTitle={data.title}
-            buttonVariant="secondary"
-          />
           {(["all", "pending", "approved", "rejected"] as FilterTab[]).map(
             (tab) => (
               <Button
@@ -113,11 +118,11 @@ const ProductReviewsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
 
       <div className="divide-y">
         {isLoading ? (
-          <div className="px-6 py-8 text-center text-sm text-ui-fg-muted">
+          <div className="px-4 py-8 text-center text-sm text-ui-fg-muted sm:px-6">
             Loading reviews...
           </div>
         ) : reviews.length === 0 ? (
-          <div className="px-6 py-8 text-center text-sm text-ui-fg-muted">
+          <div className="px-4 py-8 text-center text-sm text-ui-fg-muted sm:px-6">
             No {statusFilter === "all" ? "" : statusFilter} reviews found for
             this product.
           </div>
@@ -128,12 +133,12 @@ const ProductReviewsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
             return (
               <div
                 key={review.id}
-                className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-start sm:justify-between"
+                className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6"
               >
-                <div className="space-y-1.5">
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <StarRatingDisplay rating={review.rating} />
-                    <Text size="small" weight="plus">
+                    <Text size="small" weight="plus" className="break-words">
                       {review.customer_name}
                     </Text>
                     {review.is_verified_purchase && (
@@ -143,18 +148,18 @@ const ProductReviewsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
                       </Badge>
                     )}
                     <ReviewStatusBadge status={review.status} />
-                    <Text size="xsmall" className="text-ui-fg-muted">
+                    <Text size="xsmall" className="text-ui-fg-muted whitespace-nowrap">
                       {formatReviewDate(review.created_at)}
                     </Text>
                   </div>
 
                   {review.title && (
-                    <Text size="small" weight="plus">
+                    <Text size="small" weight="plus" className="break-words">
                       {review.title}
                     </Text>
                   )}
 
-                  <Text size="small" className="text-ui-fg-subtle whitespace-pre-line">
+                  <Text size="small" className="text-ui-fg-subtle whitespace-pre-line break-words">
                     {review.comment}
                   </Text>
 
@@ -179,51 +184,24 @@ const ProductReviewsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {review.status !== "approved" && (
-                    <Button
-                      size="small"
-                      variant="secondary"
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() =>
-                        statusMutation.mutate({
-                          id: review.id,
-                          status: "approved",
-                        })
-                      }
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Approve
-                    </Button>
-                  )}
-                  {review.status !== "rejected" && (
-                    <Button
-                      size="small"
-                      variant="secondary"
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() =>
-                        statusMutation.mutate({
-                          id: review.id,
-                          status: "rejected",
-                        })
-                      }
-                    >
-                      <XMark className="h-3.5 w-3.5" />
-                      Reject
-                    </Button>
-                  )}
-                  <Button
-                    size="small"
-                    variant="transparent"
-                    type="button"
+                <div className="flex shrink-0 items-center justify-end">
+                  <ReviewActionsMenu
+                    status={review.status}
                     disabled={isBusy}
-                    aria-label="Delete review"
-                    onClick={() => deleteMutation.mutate(review.id)}
-                  >
-                    <Trash className="h-3.5 w-3.5 text-ui-fg-error" />
-                  </Button>
+                    onApprove={() =>
+                      statusMutation.mutate({
+                        id: review.id,
+                        status: "approved",
+                      })
+                    }
+                    onReject={() =>
+                      statusMutation.mutate({
+                        id: review.id,
+                        status: "rejected",
+                      })
+                    }
+                    onDelete={() => deleteMutation.mutate(review.id)}
+                  />
                 </div>
               </div>
             )

@@ -36,16 +36,16 @@ const ProductRichDescriptionWidget = ({
   })
 
   return (
-    <Container className="divide-y p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-        <div>
+    <Container className="divide-y overflow-hidden p-0">
+      <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="min-w-0">
           <Heading level="h2">Rich Description (Tiptap Editor)</Heading>
           <Text size="small" className="text-ui-fg-subtle">
             Format product details with headings, bullet points, bold text, and links.
           </Text>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {isDirty && (
             <Button
               size="small"
@@ -70,7 +70,7 @@ const ProductRichDescriptionWidget = ({
         </div>
       </div>
 
-      <div className="px-6 py-4">
+      <div className="px-4 py-4 sm:px-6">
         <RichTextEditor
           value={content}
           onChange={setContent}

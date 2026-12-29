@@ -283,43 +283,47 @@ export function RichTextEditor({
 
       {/* Inline Link Bar */}
       {linkMenuOpen && (
-        <div className="flex items-center gap-2 border-b border-ui-border-base bg-ui-bg-subtle-hover px-3 py-2">
-          <Input
-            size="small"
-            placeholder="https://example.com"
-            value={linkUrl}
-            onChange={(e) => setLinkUrl(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault()
-                applyLink()
-              }
-            }}
-          />
-          <Button size="small" variant="primary" type="button" onClick={applyLink}>
-            Apply
-          </Button>
-          {editor.isActive("link") && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-ui-border-base bg-ui-bg-subtle-hover px-3 py-2">
+          <div className="min-w-[180px] flex-1">
+            <Input
+              size="small"
+              placeholder="https://example.com"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault()
+                  applyLink()
+                }
+              }}
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button size="small" variant="primary" type="button" onClick={applyLink}>
+              Apply
+            </Button>
+            {editor.isActive("link") && (
+              <Button
+                size="small"
+                variant="secondary"
+                type="button"
+                onClick={() => {
+                  editor.chain().focus().extendMarkRange("link").unsetLink().run()
+                  setLinkMenuOpen(false)
+                }}
+              >
+                Remove
+              </Button>
+            )}
             <Button
               size="small"
-              variant="secondary"
+              variant="transparent"
               type="button"
-              onClick={() => {
-                editor.chain().focus().extendMarkRange("link").unsetLink().run()
-                setLinkMenuOpen(false)
-              }}
+              onClick={() => setLinkMenuOpen(false)}
             >
-              Remove
+              Cancel
             </Button>
-          )}
-          <Button
-            size="small"
-            variant="transparent"
-            type="button"
-            onClick={() => setLinkMenuOpen(false)}
-          >
-            Cancel
-          </Button>
+          </div>
         </div>
       )}
 
