@@ -10,7 +10,10 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { PRODUCT_REVIEW_MODULE } from "../modules/product-review"
-import { ReviewStatus } from "../modules/product-review/models/review"
+import {
+  ReviewStatus,
+  type ReviewStatusType,
+} from "../modules/product-review/models/review"
 import type ProductReviewModuleService from "../modules/product-review/service"
 
 export interface CreateReviewWorkflowInput {
@@ -22,6 +25,9 @@ export interface CreateReviewWorkflowInput {
   title?: string | null
   comment: string
   images?: string[] | null
+  is_admin_creation?: boolean
+  status?: ReviewStatusType
+  is_verified_purchase?: boolean
 }
 
 const verifyProductAndPurchaseStep = createStep(
@@ -31,6 +37,8 @@ const verifyProductAndPurchaseStep = createStep(
       product_id: string
       customer_id?: string | null
       customer_email?: string | null
+      is_admin_creation?: boolean
+      is_verified_purchase?: boolean
     },
     { container }
   ) => {
@@ -61,33 +69,37 @@ const verifyProductAndPurchaseStep = createStep(
       ReviewStatus.APPROVED,
     ])
 
-    if (input.customer_id) {
-      const existingByCustomer = await reviewService.listReviews({
-        product_id: input.product_id,
-        customer_id: input.customer_id,
-      })
-      if (existingByCustomer.some((r) => activeStatuses.has(r.status))) {
-        throw new MedusaError(
-          MedusaError.Types.DUPLICATE_ERROR,
-          "You have already submitted a review for this product."
-        )
-      }
-    } else if (normalizedEmail) {
-      const existingByEmail = await reviewService.listReviews({
-        product_id: input.product_id,
-        customer_email: normalizedEmail,
-      })
-      if (existingByEmail.some((r) => activeStatuses.has(r.status))) {
-        throw new MedusaError(
-          MedusaError.Types.DUPLICATE_ERROR,
-          "A review with this email has already been submitted for this product."
-        )
+    if (!input.is_admin_creation) {
+      if (input.customer_id) {
+        const existingByCustomer = await reviewService.listReviews({
+          product_id: input.product_id,
+          customer_id: input.customer_id,
+        })
+        if (existingByCustomer.some((r) => activeStatuses.has(r.status))) {
+          throw new MedusaError(
+            MedusaError.Types.DUPLICATE_ERROR,
+            "You have already submitted a review for this product."
+          )
+        }
+      } else if (normalizedEmail) {
+        const existingByEmail = await reviewService.listReviews({
+          product_id: input.product_id,
+          customer_email: normalizedEmail,
+        })
+        if (existingByEmail.some((r) => activeStatuses.has(r.status))) {
+          throw new MedusaError(
+            MedusaError.Types.DUPLICATE_ERROR,
+            "A review with this email has already been submitted for this product."
+          )
+        }
       }
     }
 
-    let isVerifiedPurchase = false
+    let isVerifiedPurchase = Boolean(
+      input.is_admin_creation && input.is_verified_purchase
+    )
 
-    if (input.customer_id || normalizedEmail) {
+    if (!isVerifiedPurchase && (input.customer_id || normalizedEmail)) {
       try {
         const orderFilters: Record<string, any> = {}
         if (input.customer_id) {
@@ -145,7 +157,10 @@ const createReviewStep = createStep(
           ? (input.images as unknown as Record<string, unknown>)
           : null,
       is_verified_purchase: input.is_verified_purchase,
-      status: ReviewStatus.PENDING,
+      status:
+        input.is_admin_creation && input.status
+          ? input.status
+          : ReviewStatus.PENDING,
     })
 
     return new StepResponse(review, review.id)
@@ -166,6 +181,8 @@ export const createReviewWorkflow = createWorkflow(
       product_id: input.product_id,
       customer_id: input.customer_id,
       customer_email: input.customer_email,
+      is_admin_creation: input.is_admin_creation,
+      is_verified_purchase: input.is_verified_purchase,
     })
 
     const reviewPayload = transform(
@@ -179,6 +196,8 @@ export const createReviewWorkflow = createWorkflow(
         title: data.input.title,
         comment: data.input.comment,
         images: data.input.images,
+        is_admin_creation: data.input.is_admin_creation,
+        status: data.input.status,
         is_verified_purchase: data.verification.isVerifiedPurchase,
       })
     )

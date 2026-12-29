@@ -13,6 +13,7 @@ import {
 import { BadgeCheck, Check, Star, Trash, XMark } from "@medusajs/icons"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
+import { AddReviewModal } from "../../components/add-review-modal"
 import {
   type AdminReviewsResponse,
   type ReviewStatus,
@@ -101,6 +102,7 @@ const ReviewsPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <AddReviewModal />
           {(["all", "pending", "approved", "rejected"] as StatusFilter[]).map(
             (tab) => (
               <Button

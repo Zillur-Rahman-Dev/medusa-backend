@@ -4,6 +4,7 @@ import type { AdminProduct, DetailWidgetProps } from "@medusajs/framework/types"
 import { Badge, Button, Container, Heading, Text, toast } from "@medusajs/ui"
 import { BadgeCheck, Check, Trash, XMark } from "@medusajs/icons"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { AddReviewModal } from "../components/add-review-modal"
 import {
   type AdminReviewsResponse,
   type ReviewStatus,
@@ -88,6 +89,11 @@ const ProductReviewsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <AddReviewModal
+            defaultProductId={data.id}
+            defaultProductTitle={data.title}
+            buttonVariant="secondary"
+          />
           {(["all", "pending", "approved", "rejected"] as FilterTab[]).map(
             (tab) => (
               <Button
