@@ -49,15 +49,51 @@ const verifyProductAndPurchaseStep = createStep(
       )
     }
 
+    const reviewService = container.resolve<ProductReviewModuleService>(
+      PRODUCT_REVIEW_MODULE
+    )
+    const normalizedEmail = input.customer_email
+      ? input.customer_email.trim().toLowerCase()
+      : null
+
+    const activeStatuses = new Set<string>([
+      ReviewStatus.PENDING,
+      ReviewStatus.APPROVED,
+    ])
+
+    if (input.customer_id) {
+      const existingByCustomer = await reviewService.listReviews({
+        product_id: input.product_id,
+        customer_id: input.customer_id,
+      })
+      if (existingByCustomer.some((r) => activeStatuses.has(r.status))) {
+        throw new MedusaError(
+          MedusaError.Types.DUPLICATE_ERROR,
+          "You have already submitted a review for this product."
+        )
+      }
+    } else if (normalizedEmail) {
+      const existingByEmail = await reviewService.listReviews({
+        product_id: input.product_id,
+        customer_email: normalizedEmail,
+      })
+      if (existingByEmail.some((r) => activeStatuses.has(r.status))) {
+        throw new MedusaError(
+          MedusaError.Types.DUPLICATE_ERROR,
+          "A review with this email has already been submitted for this product."
+        )
+      }
+    }
+
     let isVerifiedPurchase = false
 
-    if (input.customer_id || input.customer_email) {
+    if (input.customer_id || normalizedEmail) {
       try {
         const orderFilters: Record<string, any> = {}
         if (input.customer_id) {
           orderFilters.customer_id = input.customer_id
-        } else if (input.customer_email) {
-          orderFilters.email = input.customer_email.toLowerCase()
+        } else if (normalizedEmail) {
+          orderFilters.email = normalizedEmail
         }
 
         const { data: orders } = await query.graph({
@@ -92,11 +128,15 @@ const createReviewStep = createStep(
       PRODUCT_REVIEW_MODULE
     )
 
+    const normalizedEmail = input.customer_email
+      ? input.customer_email.trim().toLowerCase()
+      : null
+
     const review = await reviewService.createReviews({
       product_id: input.product_id,
       customer_id: input.customer_id ?? null,
       customer_name: input.customer_name,
-      customer_email: input.customer_email ?? null,
+      customer_email: normalizedEmail,
       rating: input.rating,
       title: input.title ?? null,
       comment: input.comment,

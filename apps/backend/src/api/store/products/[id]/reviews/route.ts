@@ -1,6 +1,11 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
+import {
+  checkReviewRateLimit,
+  extractClientIp,
+  recordReviewSubmission,
+} from "../../../../../lib/review-rate-limit"
 import { PRODUCT_REVIEW_MODULE } from "../../../../../modules/product-review"
 import { ReviewStatus } from "../../../../../modules/product-review/models/review"
 import type ProductReviewModuleService from "../../../../../modules/product-review/service"
@@ -110,6 +115,20 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     return
   }
 
+  const clientIp = extractClientIp(req)
+  const rateCheck = checkReviewRateLimit(clientIp, productId)
+  if (!rateCheck.allowed) {
+    if (rateCheck.retryAfterSeconds) {
+      res.setHeader("Retry-After", String(rateCheck.retryAfterSeconds))
+    }
+    res.status(429).json({
+      message:
+        rateCheck.reason ||
+        "Too many review submissions. Please try again later.",
+    })
+    return
+  }
+
   const authContext = (req as any).auth_context
   const customerId =
     authContext?.actor_type === "customer" && authContext?.actor_id
@@ -130,14 +149,22 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       },
     })
 
+    recordReviewSubmission(clientIp, productId)
+
     res.status(201).json({
       review: sanitizePublicReview(result),
       message: "Thank you! Your review has been submitted and is awaiting approval.",
     })
   } catch (err: any) {
-    if (err instanceof MedusaError && err.type === MedusaError.Types.NOT_FOUND) {
-      res.status(404).json({ message: err.message })
-      return
+    if (err instanceof MedusaError) {
+      if (err.type === MedusaError.Types.NOT_FOUND) {
+        res.status(404).json({ message: err.message })
+        return
+      }
+      if (err.type === MedusaError.Types.DUPLICATE_ERROR) {
+        res.status(409).json({ message: err.message })
+        return
+      }
     }
     throw err
   }
